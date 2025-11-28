@@ -1,50 +1,128 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 0.0.0 → 1.0.0 (Initial release)
+Modified principles: N/A (initial creation)
+Added sections:
+  - I. MCP Integration First
+  - II. Test-Driven Development (NON-NEGOTIABLE)
+  - III. Local-First Execution
+  - Development Workflow
+  - Quality Gates
+  - Governance
+Removed sections: N/A
+Templates requiring updates:
+  - .specify/templates/plan-template.md ✅ (Constitution Check section already exists)
+  - .specify/templates/spec-template.md ✅ (Compatible with TDD principle)
+  - .specify/templates/tasks-template.md ✅ (Test-first structure already present)
+Follow-up TODOs: None
+-->
+
+# MCPWorks Runner Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. MCP Integration First
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+All features MUST prioritize seamless integration with MCPWorks MCP services. The Runner
+exists to provide an accessible interface to MCP tools before users configure them in
+Claude Code, Codex, or GitHub Copilot.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**Non-Negotiable Rules:**
+- Every user-facing feature MUST connect to at least one MCP service capability
+- Tool-calling MUST follow MCP protocol standards exactly
+- Integration contracts MUST be defined before implementation begins
+- Breaking changes to MCP communication require explicit migration paths
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**Rationale:** MCPWorks Runner is a demonstration and onboarding tool for MCPWorks services.
+Integration quality directly determines user trust and conversion to the full MCPWorks platform.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. Test-Driven Development (NON-NEGOTIABLE)
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+TDD is mandatory for all code changes. No exceptions. Tests written first, approved,
+then made to pass through implementation.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+**Non-Negotiable Rules:**
+- Tests MUST be written before implementation code
+- Tests MUST fail before implementation (Red phase verified)
+- Implementation MUST make tests pass without modification (Green phase)
+- Refactoring MUST NOT change test behavior (Refactor phase)
+- Pull requests without passing tests MUST be rejected
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+**Red-Green-Refactor Cycle:**
+1. Write a failing test that defines expected behavior
+2. Write minimal code to make the test pass
+3. Refactor while keeping tests green
+4. Repeat
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+**Rationale:** MCPWorks Runner demonstrates professional development practices. TDD ensures
+reliability for users evaluating MCPWorks services and prevents regressions in the
+integration layer.
+
+### III. Local-First Execution
+
+The Runner MUST operate entirely on local hardware without cloud dependencies for
+core functionality. This aligns with the Apache 2.0 "no strings attached" promise.
+
+**Non-Negotiable Rules:**
+- Core LLM orchestration MUST run locally via Ollama (Qwen2.5-7B-Instruct or Qwen3:8B)
+- User data MUST NOT leave the local machine unless explicitly connecting to MCPWorks services
+- The application MUST function with MCP services offline (graceful degradation)
+- Resource usage MUST stay within RTX 3090 (24GB VRAM) constraints
+
+**Rationale:** Users evaluating MCPWorks need to trust the platform. Local execution
+demonstrates respect for privacy and proves the "true Apache 2.0" licensing claim.
+
+## Development Workflow
+
+### Branch Strategy
+
+- `main`: Production-ready code only
+- `feature/<name>`: New capabilities aligned with principles
+- `fix/<name>`: Bug fixes with regression tests
+- `integration/<mcp-service>`: New MCP service integrations
+
+### Code Review Requirements
+
+All changes MUST be reviewed against:
+1. MCP Integration First: Does this enhance or maintain MCP compatibility?
+2. TDD Compliance: Are tests present and were they written first?
+3. Local-First: Does this introduce cloud dependencies?
+
+## Quality Gates
+
+### Pre-Merge Checklist
+
+- [ ] Tests written before implementation (TDD compliance)
+- [ ] All tests passing
+- [ ] MCP protocol compliance verified
+- [ ] Local execution verified (no new cloud dependencies)
+- [ ] Resource usage within RTX 3090 constraints
+- [ ] No breaking changes to existing integrations (or migration documented)
+
+### Integration Testing
+
+Focus areas requiring integration tests:
+- MCP tool-calling sequences
+- Ollama model interactions
+- User conversation flows
+- Error handling and graceful degradation
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This Constitution supersedes all other development practices and guidelines. Amendments
+require:
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+1. Written proposal documenting the change and rationale
+2. Review period of at least 48 hours
+3. Approval from project maintainers
+4. Migration plan for any breaking changes
+5. Version increment following semantic versioning:
+   - MAJOR: Principle removal or redefinition
+   - MINOR: New principle or section added
+   - PATCH: Clarifications or non-semantic changes
+
+All pull requests and code reviews MUST verify compliance with these principles.
+Complexity MUST be justified against Constitution principles.
+
+**Version**: 1.0.0 | **Ratified**: 2025-11-27 | **Last Amended**: 2025-11-27

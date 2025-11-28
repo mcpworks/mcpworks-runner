@@ -1,0 +1,440 @@
+openapi: 3.1.0
+info:
+  title: MCPWorks Runner API
+  description: Backend API for the LLM Chat Interface
+  version: 1.0.0
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      description: Check if the backend is running and Ollama is available
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service unavailable (Ollama not running)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/chat:
+    post:
+      summary: Send a chat message
+      description: Send a message to the LLM and receive a streaming response
+      operationId: sendMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Streaming response
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatStreamEvent'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: LLM service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/tools:
+    get:
+      summary: List available MCP tools
+      description: Get all tools from connected MCP servers
+      operationId: listTools
+      responses:
+        '200':
+          description: List of available tools
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolListResponse'
+        '503':
+          description: MCP services unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/tools/{toolName}/invoke:
+    post:
+      summary: Invoke an MCP tool
+      description: Execute a specific MCP tool with given parameters
+      operationId: invokeTool
+      parameters:
+        - name: toolName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Name of the tool to invoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToolInvokeRequest'
+      responses:
+        '200':
+          description: Tool execution result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolInvokeResponse'
+        '400':
+          description: Invalid tool parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Tool not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: MCP service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/chat/cancel:
+    post:
+      summary: Cancel ongoing generation
+      description: Stop the current LLM generation or tool execution
+      operationId: cancelGeneration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '200':
+          description: Generation cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelResponse'
+        '404':
+          description: No active generation to cancel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - ollama
+        - mcp
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded]
+        ollama:
+          type: object
+          properties:
+            available:
+              type: boolean
+            model:
+              type: string
+              nullable: true
+        mcp:
+          type: object
+          properties:
+            available:
+              type: boolean
+            serverCount:
+              type: integer
+
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+          description: Conversation ID for context
+        message:
+          type: string
+          minLength: 1
+          description: User message content
+        context:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContextMessage'
+          description: Previous messages for context
+
+    ContextMessage:
+      type: object
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        toolInvocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolInvocationContext'
+
+    ToolInvocationContext:
+      type: object
+      required:
+        - toolName
+        - input
+        - output
+        - status
+      properties:
+        toolName:
+          type: string
+        input:
+          type: object
+        output:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum: [success, error]
+
+    ChatStreamEvent:
+      oneOf:
+        - $ref: '#/components/schemas/TokenEvent'
+        - $ref: '#/components/schemas/ToolCallEvent'
+        - $ref: '#/components/schemas/ToolResultEvent'
+        - $ref: '#/components/schemas/DoneEvent'
+        - $ref: '#/components/schemas/StreamErrorEvent'
+
+    TokenEvent:
+      type: object
+      required:
+        - type
+        - content
+      properties:
+        type:
+          type: string
+          const: token
+        content:
+          type: string
+
+    ToolCallEvent:
+      type: object
+      required:
+        - type
+        - invocation
+      properties:
+        type:
+          type: string
+          const: tool_call
+        invocation:
+          $ref: '#/components/schemas/ToolInvocation'
+
+    ToolResultEvent:
+      type: object
+      required:
+        - type
+        - invocationId
+        - status
+      properties:
+        type:
+          type: string
+          const: tool_result
+        invocationId:
+          type: string
+          format: uuid
+        output:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum: [success, error]
+        error:
+          type: string
+          nullable: true
+
+    DoneEvent:
+      type: object
+      required:
+        - type
+        - messageId
+      properties:
+        type:
+          type: string
+          const: done
+        messageId:
+          type: string
+          format: uuid
+
+    StreamErrorEvent:
+      type: object
+      required:
+        - type
+        - message
+        - code
+      properties:
+        type:
+          type: string
+          const: error
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - OLLAMA_UNAVAILABLE
+            - MCP_UNAVAILABLE
+            - CONTEXT_OVERFLOW
+            - GENERATION_FAILED
+            - TOOL_EXECUTION_FAILED
+
+    ToolInvocation:
+      type: object
+      required:
+        - id
+        - toolName
+        - input
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        toolName:
+          type: string
+        input:
+          type: object
+        output:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, executing, success, error, cancelled]
+        error:
+          type: string
+          nullable: true
+
+    ToolListResponse:
+      type: object
+      required:
+        - tools
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/MCPTool'
+
+    MCPTool:
+      type: object
+      required:
+        - name
+        - description
+        - inputSchema
+        - serverName
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        inputSchema:
+          type: object
+          description: JSON Schema for tool parameters
+        serverName:
+          type: string
+
+    ToolInvokeRequest:
+      type: object
+      required:
+        - input
+      properties:
+        input:
+          type: object
+          description: Tool parameters matching inputSchema
+
+    ToolInvokeResponse:
+      type: object
+      required:
+        - invocationId
+        - status
+      properties:
+        invocationId:
+          type: string
+          format: uuid
+        output:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum: [success, error]
+        error:
+          type: string
+          nullable: true
+        executionTime:
+          type: number
+          description: Execution time in milliseconds
+
+    CancelRequest:
+      type: object
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+          description: Conversation with active generation
+
+    CancelResponse:
+      type: object
+      required:
+        - cancelled
+      properties:
+        cancelled:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - code
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+        code:
+          type: string
+          description: Machine-readable error code
+        details:
+          type: object
+          description: Additional error context
